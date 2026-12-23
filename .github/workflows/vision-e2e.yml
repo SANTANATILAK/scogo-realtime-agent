@@ -1,0 +1,47 @@
+name: Real vision integration
+on:
+  push:
+    paths:
+      - '.github/workflows/vision-e2e.yml'
+      - 'agent.py'
+  workflow_dispatch:
+jobs:
+  vision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install httpx pillow
+      - run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://localhost:11434/api/tags && break; sleep 2; done
+          ollama pull qwen2.5vl:3b
+      - name: Real model smoke test
+        env:
+          VISION_MODEL: qwen2.5vl:3b
+        run: |
+          python - <<'PY'
+          import asyncio, base64, io, sys, types, time
+          import httpx
+          from PIL import Image, ImageDraw
+          sys.modules['pyautogui']=types.ModuleType('pyautogui')
+          from agent import Agent, Frame
+          async def main():
+              im=Image.new('RGB',(640,480),'white')
+              ImageDraw.Draw(im).rectangle((100,100,300,220),fill='blue')
+              b=io.BytesIO()
+              im.save(b,format='JPEG')
+              f=Frame(base64.b64encode(b.getvalue()).decode(),'test',640,480)
+              async with httpx.AsyncClient(base_url='http://localhost:11434/v1',timeout=300) as c:
+                  a=Agent(c)
+                  t=time.perf_counter()
+                  result=await a.predict(f,'Click the center of the blue rectangle')
+                  print('Real inference latency ms:',round((time.perf_counter()-t)*1000), 'result:',result)
+                  assert result['action']=='click'
+                  assert .15 <= result['x'] <= .47 and .20 <= result['y'] <= .46
+          asyncio.run(main())
+          PY
