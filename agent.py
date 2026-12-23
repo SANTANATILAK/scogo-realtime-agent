@@ -2,6 +2,7 @@
 
 import asyncio, base64, hashlib, io, json, os, time
 from dataclasses import dataclass
+from labels import command, ground_label, VOICE_LABELS
 from vision import requested, ground, COLORS
 import httpx
 import pyautogui as gui
@@ -62,7 +63,10 @@ class Agent:
             return self.cache[key]
         self.calls += 1
         color = requested(intent)
-        if self.client is None:
+        label = command(intent)
+        if label and not color:
+            result = await asyncio.to_thread(ground_label, frame.image, label)
+        elif self.client is None:
             result = (
                 await asyncio.to_thread(ground, frame.image, color)
                 if color
@@ -141,8 +145,16 @@ class Agent:
                     raise
                 continue
             except Exception as e:
-                print("Inference failed:", type(e).__name__)
+                print(
+                    "Inference failed:",
+                    type(e).__name__,
+                    "Check Tesseract for labels or your configured model.",
+                )
                 continue
+            if rev != self.rev:
+                continue
+            if cmd.get("action") == "noop":
+                print("No unique target. Try a different label.")
             if self.actions.full():
                 self.actions.get_nowait()
             self.actions.put_nowait((frame, rev, cmd, start))
@@ -170,8 +182,13 @@ class Agent:
             )
             if answer != "y" or rev != self.rev:
                 continue
+            await asyncio.sleep(0.08)
             current = await asyncio.to_thread(capture)
-            if current.digest != frame.digest or rev != self.rev:
+            if (current.digest, current.width, current.height) != (
+                frame.digest,
+                frame.width,
+                frame.height,
+            ) or rev != self.rev:
                 print("Rejected: screen or intent changed")
                 continue
             gui.click(int(x * frame.width), int(y * frame.height))
@@ -184,7 +201,7 @@ class Agent:
         import sounddevice as sd
         from speech import Listener
 
-        decoder = Listener()
+        decoder = Listener(VOICE_LABELS)
         with sd.RawInputStream(
             samplerate=16000, channels=1, dtype="int16", blocksize=480
         ) as stream:
@@ -192,7 +209,7 @@ class Agent:
                 block, overflow = await asyncio.to_thread(stream.read, 480)
                 if overflow:
                     self.submit("")
-                    decoder = Listener()
+                    decoder = Listener(VOICE_LABELS)
                     continue
                 for msg in decoder.feed(bytes(block)):
                     self.submit(msg)

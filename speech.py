@@ -4,7 +4,7 @@ from pocketsphinx import Decoder, Endpointer
 
 
 class Listener:
-    def __init__(self):
+    def __init__(self, labels=()):
         self.ep = Endpointer(
             window=0.18, ratio=0.65, sample_rate=16000, frame_length=0.03
         )
@@ -13,6 +13,8 @@ class Listener:
 grammar controls;
 public <command> = (click [the] (red | green | blue) [button]) | cancel | stop;
 """
+        if labels:
+            grammar = grammar.replace("blue)", "blue | " + " | ".join(labels) + ")")
         self.decoder.add_jsgf_string("controls", grammar)
         self.decoder.activate_search("controls")
         self.partial = ""
