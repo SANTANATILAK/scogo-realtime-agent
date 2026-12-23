@@ -11,3 +11,6 @@ jobs:
       - run: pip install httpx pillow
       - run: python -m compileall -q agent.py benchmark.py
       - run: python -m unittest -v test_agent
+      - run: pip install -r requirements-browser.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m unittest -v test_web
