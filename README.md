@@ -21,3 +21,6 @@ The local adapter uses a single latest-frame slot, persistent HTTP client, bound
 
 ## Benchmark status
 Browser comparison uses artificial model delays and is not evidence of real model speed. The local adapter prints measured inference and execution latency when run with a real endpoint. Real model testing, fair baseline comparison, continuous voice integration and verified sub-second performance remain outstanding. No claim of meeting the challenge target is made.
+
+## Free local inference (Ollama)
+Install Ollama from https://ollama.com/download and run `ollama pull qwen2.5vl:3b`. Start Ollama if not already running. In a terminal set VISION_BASE_URL=http://localhost:11434/v1, VISION_MODEL=qwen2.5vl:3b, VISION_API_KEY=ollama and AGENT_INTENT to your test instruction, then run agent.py. No paid API key is required. Model download, desktop permissions and adequate RAM are required. This configuration has not been end-to-end tested here.
