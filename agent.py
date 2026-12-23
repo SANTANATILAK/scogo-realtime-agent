@@ -224,6 +224,13 @@ class Agent:
                 continue
             await asyncio.sleep(0.08)
             current = await asyncio.to_thread(capture)
+            # A blinking insertion point can change a frame during navigation.
+            # Require an exact return to the approved pixels; never retry clicks.
+            until=time.monotonic()+0.75
+            while (kind=="navigate" and rev==self.rev and current.digest!=frame.digest
+                   and time.monotonic()<until):
+                await asyncio.sleep(.04)
+                current=await asyncio.to_thread(capture)
             if (current.digest, current.width, current.height) != (
                 frame.digest,
                 frame.width,
