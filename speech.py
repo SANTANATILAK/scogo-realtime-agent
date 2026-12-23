@@ -1,5 +1,6 @@
 """Offline streaming recognizer with a deliberately small action vocabulary."""
 
+from navigation import ACTIONS
 from pocketsphinx import Decoder, Endpointer
 
 
@@ -14,6 +15,9 @@ grammar controls;
 public <command> = (click [the] (red | green | blue) [button]) | cancel | stop;
 """
         if labels:
+            grammar = grammar.replace(
+                " | cancel", " | " + " | ".join(ACTIONS) + " | cancel"
+            )
             grammar = grammar.replace("blue)", "blue | " + " | ".join(labels) + ")")
         self.decoder.add_jsgf_string("controls", grammar)
         self.decoder.activate_search("controls")
@@ -34,5 +38,5 @@ public <command> = (click [the] (red | green | blue) [button]) | cancel | stop;
         if not self.ep.in_speech:
             self.decoder.end_utt()
             hyp = self.decoder.hyp()
-            if hyp and hyp.hypstr.startswith("click "):
+            if hyp and (hyp.hypstr.startswith("click ") or hyp.hypstr in ACTIONS):
                 yield hyp.hypstr

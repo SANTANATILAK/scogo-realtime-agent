@@ -1,0 +1,27 @@
+name: Virtual microphone and editor
+on:
+  push:
+    paths: ['.github/workflows/mic.yml','mic_check.py','agent.py','navigation.py','speech.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update -qq && sudo apt-get install -y xvfb xauth python3-tk ffmpeg pulseaudio pulseaudio-utils libasound2-plugins libportaudio2 fonts-dejavu-core
+      - run: pip install -r requirements.txt
+      - name: Exercise a virtual audio source inside Xvfb
+        run: |
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=signal rate=16000 channels=1
+          pactl set-default-source signal.monitor
+          export PULSE_SOURCE=signal.monitor
+          export SIGNAL_INPUT=pulse
+          pactl list short sources
+          SIGNAL_XVFB=1 xvfb-run -a -s "-screen 0 960x640x24" python -u mic_check.py
