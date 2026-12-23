@@ -26,3 +26,14 @@ By default the adapter uses local color detection for color commands. If VISION_
 The standalone web page uses browser speech recognition or typed commands and a JavaScript pixel mask on the canvas. It rechecks the target location and a command version before dispatching a canvas event. Editing, cancellation and shuffling invalidate pending actions. A generation counter rejects old voice callbacks. The four trial controls are resolved by visible button text and checked again before dispatch. The charts show saved measurements from results.json. Other screen captures are preview-only. Use the Python runner for reproducible speech measurements.
 
 The detector cannot reliably distinguish every real button from a decorative region. Similar colors, scaling, multiple displays and dynamic content can cause misses or rejected actions. Exact screen checks can reject harmless changes. A change between final capture and click is still possible. The grammar may mishear out-of-vocabulary speech or a correction inside a phrase. Keep desktop confirmation enabled and use a disposable test session.
+
+
+## Audio input and navigation
+
+The desktop recorder reads 480 signed 16-bit samples per block from PortAudio. The expanded grammar recognizes 14 click phrases and 13 navigation phrases. A fixed mapping supplies the keystroke or wheel movement. The agent checks the recognized instruction again before approval. Model output cannot supply a free-form keyboard command. A newly detected utterance advances the revision and invalidates pending work.
+
+The native editor check uses a PulseAudio null sink and its monitor as a virtual input. Audio travels through PortAudio and the production listen loop. A Tk text widget in Xvfb reports its cursor and scroll position. Only the fixture accepts approval automatically. A blinking caret can change the screenshot between proposal and execution. For navigation, the agent waits up to 750 ms for the exact approved frame to return. A new instruction or persistent difference rejects the proposal. Clicks never retry after a mismatch.
+
+The optional model sees a scaled color preview. Local geometry still uses the original captured frame representation. Interactive prediction expires after three seconds. Direct model benchmarks wait for the response independently. A timeout cancels the local wait and never authorizes an action.
+
+The public page confines dictation to a textarea, keeps up to 30 undo states in memory and exports plain text only on an explicit download. Its four-second level check uses Web Audio without saving a recording. Browser recognition is separate and may use a network service.

@@ -57,6 +57,10 @@ async def trial(page, listener, audio, color, mode, record=None):
                 if task.done():
                     await task
                 await asyncio.sleep(0.005)
+            # Freeze the last complete observation. Avoid another background
+            # screenshot contending with the final freshness capture.
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
             shot, positions = slot
         else:
             shot = await page.screenshot(caret="initial")

@@ -73,3 +73,39 @@ class Web(unittest.TestCase):
                 page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             )
             browser.close()
+
+    def test_notes_and_microphone(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(
+                executable_path=os.getenv("CHROME_BIN"),
+                args=[
+                    "--use-fake-device-for-media-stream",
+                    "--use-fake-ui-for-media-stream",
+                ],
+            )
+            page = browser.new_page(viewport=dict(width=390, height=844))
+            page.goto(Path(__file__).with_name("index.html").as_uri())
+            for text in (
+                "type Project update",
+                "new line",
+                "type Tested",
+                "undo",
+                "type Ready",
+            ):
+                page.fill("#phrase", text)
+                page.click("#go")
+            expect(page.locator("#pad")).to_have_value("Project update\nReady")
+            with page.expect_download() as info:
+                page.click("#save")
+            self.assertEqual(info.value.path().read_text(), "Project update\nReady")
+            page.click("#testMic")
+            expect(page.locator("#micStatus")).to_contain_text(
+                "Audio detected", timeout=12000
+            )
+            page.click("#testMic")
+            page.click("#stop")
+            expect(page.locator("#micStatus")).to_have_text("Check stopped")
+            self.assertTrue(
+                page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            )
+            browser.close()

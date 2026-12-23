@@ -10,7 +10,13 @@ jobs:
           python-version: '3.11'
       - run: pip install httpx pillow
       - run: python -m compileall -q agent.py benchmark.py
-      - run: python -m unittest -v test_agent
+      - run: python -m unittest -v test_agent test_navigation
       - run: pip install -r requirements-browser.txt
       - run: python -m playwright install --with-deps chromium
       - run: python -m unittest -v test_web
+      - run: sudo apt-get install -y ffmpeg
+      - run: python -u browser_run.py --n 9
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-timings
+          path: results.json

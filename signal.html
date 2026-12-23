@@ -6,9 +6,10 @@
 *{box-sizing:border-box}body{margin:auto;max-width:1060px;padding:2vh 24px;background:#f4f5f0;color:#142620;font:17px system-ui}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}header,footer{padding:16px 0;border-bottom:1px solid #cad0c9}footer{border:0;font-size:14px}b{letter-spacing:-.04em;font-size:24px}small,label{font:600 13px monospace;letter-spacing:.06em;text-transform:uppercase}h1{font-size:clamp(32px,4.8vw,54px);letter-spacing:-.055em;margin:26px 0 6px}p{margin:6px 0 20px;line-height:1.45}button,input,.file{font:inherit;border:1px solid #abb7b0;padding:12px 17px;border-radius:9px;background:white;color:inherit;cursor:pointer}.file{text-transform:none;letter-spacing:0}button:hover,.file:hover{background:#e7eee9}input{flex:1;min-width:130px;cursor:text}#go{background:#16352b;color:white}section{border-radius:18px;padding:22px;background:white;border:1px solid #dce0da;margin-top:20px}.board{margin:15px 0;border-radius:12px;overflow:hidden;background:#f0f2ef}canvas,video{display:block;width:100%;max-height:45vh;object-fit:contain}#readout{font:17px monospace;color:#174437;padding:10px 0}a{color:inherit}details{margin-top:14px}summary{cursor:pointer}details p{font-size:15px;margin:12px 0}#preview{position:relative}#preview:empty{display:none}#preview>*{width:100%;margin-top:14px}#recent{font-size:15px} @media(max-width:620px){body{padding:12px}section{padding:14px}.row{gap:7px}input{width:100%;flex-basis:100%}button,.file{padding:10px}#readout{font-size:14px}}
 </style>
 <header><b>◉ Signal</b><a href="watch.html">Watch walkthrough</a></header>
-<h1>Speak a click.</h1>
-<p>Say “click blue”, “click green” or “click red”. Or try “click next” to explore trial results.</p>
+<h1>Control the page by voice.</h1>
+<p>Say “click blue”, “click green” or “click red”. Try “click next” for results or “type hello” for notes.</p>
 <form class="row"><input id="phrase" aria-label="Command" placeholder="Type a command" maxlength="70"><button id="go">Run command</button><button type="button" id="mic">Use voice</button><button type="button" id="stop">Cancel</button></form>
+<div class="row" style="margin-top:12px"><button id="testMic">Check microphone</button><meter id="meter" value="0" max="1" aria-label="Microphone level"></meter><span style="font-size:14px" id="micStatus" role="status">4-second local input test</span></div>
 <section>
 <div class="row"><small>01 / Local control surface</small><button id="move">Shuffle targets ↻</button></div>
 <div class="board"><canvas width="900" height="220" aria-label="Three colored buttons"></canvas></div>
@@ -24,6 +25,12 @@
 <nav class="row" aria-label="Trial controls"><button>Reports</button><button>Settings</button><button>Back</button><button>Next</button></nav>
 <div id="report" aria-live="polite"></div>
 <div id="prefs" hidden><h2>Choose the timing window</h2><label><input type="radio" name="metric" value="after_audio_ms" checked> End of speech to click</label><br><label><input type="radio" name="metric" value="from_start_ms"> Start of speech to click</label><p>Choose Reports to return to the comparison.</p></div>
+</section>
+<section id="notes">
+<div class="row"><small>03 / Voice notes</small><button id="undo">Undo</button></div>
+<p>Try “type meeting at five”, “new line” or “undo”. Changes stay in this tab until you reload.</p>
+<textarea id="pad" aria-label="Voice notes" rows="5" maxlength="4000" placeholder="Your notes will appear here." style="width:100%;background:#f4f5f0;border:1px solid #bccbc2;border-radius:10px;font:inherit;padding:14px"></textarea>
+<div class="row"><output id="noteState">0 characters</output><button id="save">Download notes</button></div>
 </section>
 <footer><span>Clicks stay inside this page. Voice may use your browser’s speech service.</span><a href="https://github.com/SANTANATILAK/scogo-realtime-agent">Source & setup</a></footer>
 <script>
@@ -42,6 +49,7 @@ function draw(){
 }
 draw()
 function interrupt(){
+ finishProbe("Check stopped")
  voiceGeneration++
  if(recognizer){recognizer.onresult=null;recognizer.onend=null;recognizer.onerror=null;recognizer.abort();recognizer=null}
 }
@@ -117,7 +125,104 @@ function named(text){
  return true
 }
 
+// The level check uses the local Web Audio graph. Nothing is saved.
+let probe=null
+function finishProbe(message){
+ const p=probe
+ if(!p)return
+ probe=null
+ clearTimeout(p.timer)
+ cancelAnimationFrame(p.animation)
+ p.stream?.getTracks().forEach(t=>t.stop())
+ if(p.ctx)p.ctx.close().catch(()=>{})
+ $('meter').value=0
+ $('testMic').textContent='Check microphone'
+ $('micStatus').textContent=message
+}
+$('testMic').onclick=async()=>{
+ if(probe){finishProbe('Check stopped');return}
+ interrupt()
+ cancel('Microphone check · no commands will run')
+ const p=probe={}
+ $('testMic').textContent='Stop check'
+ $('micStatus').textContent='Allow microphone access to test input'
+ p.timer=setTimeout(()=>finishProbe('No permission received'),15000)
+ try{
+  const Audio=window.AudioContext||window.webkitAudioContext
+  p.ctx=new Audio()
+  await p.ctx.resume()
+  if(probe!==p)return
+  const s=await navigator.mediaDevices.getUserMedia({audio:true})
+  if(probe!==p){s.getTracks().forEach(t=>t.stop());return}
+  p.stream=s
+  const meter=p.ctx.createAnalyser()
+  p.ctx.createMediaStreamSource(s).connect(meter)
+  const samples=new Float32Array(meter.fftSize)
+  $('micStatus').textContent='Speak for 4 seconds'
+  let peak=0
+  function tick(){
+   if(probe!==p)return
+   meter.getFloatTimeDomainData(samples)
+   let power=0
+   for(const x of samples)power+=x*x
+   const rms=Math.sqrt(power/samples.length)
+   peak=Math.max(peak,rms)
+   $('meter').value=Math.min(1,rms*8)
+   p.animation=requestAnimationFrame(tick)
+  }
+  tick()
+  clearTimeout(p.timer)
+  p.timer=setTimeout(()=>finishProbe(peak>.005?'Audio detected · microphone released':'No clear audio · check mute and input settings'),4000)
+ }catch(e){
+  if(probe===p)finishProbe(e.name==='NotAllowedError'?'Microphone access denied · check browser permissions':'Microphone unavailable · use typed commands')
+ }
+}
+window.addEventListener('pagehide',()=>{interrupt();clearView()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){interrupt();cancel('Voice paused while hidden')}})
+const historyNotes=[], pad=$('pad')
+function remember(){
+ if(historyNotes.length>=30)historyNotes.shift()
+ historyNotes.push(pad.value)
+}
+function updateNote(){
+ $('noteState').textContent=pad.value.length+' characters'
+ pad.scrollTop=pad.scrollHeight
+ $('undo').disabled=!historyNotes.length
+ $('save').disabled=!pad.value
+}
+pad.onbeforeinput=()=>{interrupt();cancel('Manual edit');remember()}
+pad.oninput=updateNote
+$('undo').onclick=()=>{interrupt();edit('undo')}
+$('save').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([pad.value],{type:'text/plain'}))
+ const link=document.createElement('a')
+ link.href=url;link.download='signal-notes.txt';link.click()
+ setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+updateNote()
+function edit(text){
+ const key=text.trim().toLowerCase().replace(/[.!?]$/,'')
+ const typed=/^type\s+(.+)$/i.exec(text.trim())
+ if(!typed&&!['new line','undo'].includes(key))return false
+ cancel('Editing notes')
+ if(previewSource){cancel('Stop preview before editing notes');return true}
+ if(key==='undo'){
+  if(!historyNotes.length){cancel('Nothing to undo');return true}
+  pad.value=historyNotes.pop()
+ }else{
+  const extra=typed?((pad.value&&!/\s$/.test(pad.value)?' ':'')+typed[1]):'\n'
+  if(pad.value.length+extra.length>4000){cancel('Note is full · download before continuing');return true}
+  remember()
+  pad.value+=extra
+ }
+ updateNote()
+ cancel('Notes updated')
+ $('notes').scrollIntoView({block:'nearest'})
+ return true
+}
+
 function run(text){
+ if(edit(text))return
  if(named(text))return
  const rev=++version, start=performance.now(),c=/^click (?:the )?(red|green|blue)(?: button)?[.!]?$/i.exec(text.trim())?.[1].toLowerCase()
  if(!c){statusLine.textContent='No action · try “click green”';return}

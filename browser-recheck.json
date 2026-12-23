@@ -1,0 +1,74 @@
+[
+  {
+    "mode": "sequential",
+    "phrase": "click the blue button",
+    "expected": "blue",
+    "x": 857,
+    "y": 562,
+    "audio_ms": 1445,
+    "after_audio_ms": 1287.8,
+    "after_decode_ms": 1100.6,
+    "from_start_ms": 2732.8,
+    "voice": "slt"
+  },
+  {
+    "mode": "overlap",
+    "phrase": "click the blue button",
+    "expected": "blue",
+    "x": 857,
+    "y": 562,
+    "audio_ms": 1445,
+    "after_audio_ms": 539.7,
+    "after_decode_ms": 328.1,
+    "from_start_ms": 1984.7,
+    "voice": "slt"
+  },
+  {
+    "mode": "overlap",
+    "phrase": "click the green button",
+    "expected": "green",
+    "x": 223,
+    "y": 561,
+    "audio_ms": 1505,
+    "after_audio_ms": 827.6,
+    "after_decode_ms": 614.6,
+    "from_start_ms": 2332.6,
+    "voice": "slt"
+  },
+  {
+    "mode": "sequential",
+    "phrase": "click the green button",
+    "expected": "green",
+    "x": 223,
+    "y": 561,
+    "audio_ms": 1505,
+    "after_audio_ms": 703.9,
+    "after_decode_ms": 492.8,
+    "from_start_ms": 2208.9,
+    "voice": "slt"
+  },
+  {
+    "mode": "sequential",
+    "phrase": "click the red button",
+    "expected": "red",
+    "x": 540,
+    "y": 562,
+    "audio_ms": 1375,
+    "after_audio_ms": 797.4,
+    "after_decode_ms": 544.0,
+    "from_start_ms": 2172.4,
+    "voice": "slt"
+  },
+  {
+    "mode": "overlap",
+    "phrase": "click the red button",
+    "expected": "red",
+    "x": 540,
+    "y": 562,
+    "audio_ms": 1375,
+    "after_audio_ms": 5397.1,
+    "after_decode_ms": 4175.2,
+    "from_start_ms": 6772.1,
+    "voice": "slt"
+  }
+]
