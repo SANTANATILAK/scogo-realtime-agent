@@ -40,3 +40,36 @@ class Web(unittest.TestCase):
                 self.assertEqual(errors, [])
                 page.close()
             browser.close()
+
+    def test_named_controls(self):
+        with sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=os.getenv("CHROME_BIN"))
+            page = browser.new_page(viewport=dict(width=390, height=844))
+            page.goto(Path(__file__).with_name("index.html").as_uri())
+            for phrase, result in [
+                ("next", "Trial 2"),
+                ("settings", "Timing preferences"),
+                ("reports", "Trial 2"),
+                ("back", "Trial 1"),
+            ]:
+                page.fill("#phrase", "click " + phrase)
+                page.click("#go")
+                expect(page.locator("#counter")).to_contain_text(result)
+            page.evaluate("run('click next');document.querySelector('#stop').click()")
+            page.wait_for_timeout(100)
+            expect(page.locator("#counter")).to_contain_text("Trial 1")
+            page.evaluate(
+                """window.SpeechRecognition=class{start(){window.pending=this.onresult} abort(){}}; true"""
+            )
+            page.click("#mic")
+            page.fill("#phrase", "click blue")
+            page.evaluate(
+                """window.pending({resultIndex:0,results:[{0:{transcript:'click next'},isFinal:true}]})"""
+            )
+            page.wait_for_timeout(100)
+            expect(page.locator("#counter")).to_contain_text("Trial 1")
+            expect(page.locator("#phrase")).to_have_value("click blue")
+            self.assertTrue(
+                page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            )
+            browser.close()

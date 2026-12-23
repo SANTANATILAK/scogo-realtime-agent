@@ -5,9 +5,9 @@
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:1060px;padding:2vh 24px;background:#f4f5f0;color:#142620;font:17px system-ui}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}header,footer{padding:16px 0;border-bottom:1px solid #cad0c9}footer{border:0;font-size:14px}b{letter-spacing:-.04em;font-size:24px}small,label{font:600 13px monospace;letter-spacing:.06em;text-transform:uppercase}h1{font-size:clamp(32px,4.8vw,54px);letter-spacing:-.055em;margin:26px 0 6px}p{margin:6px 0 20px;line-height:1.45}button,input,.file{font:inherit;border:1px solid #abb7b0;padding:12px 17px;border-radius:9px;background:white;color:inherit;cursor:pointer}.file{text-transform:none;letter-spacing:0}button:hover,.file:hover{background:#e7eee9}input{flex:1;min-width:130px;cursor:text}#go{background:#16352b;color:white}section{border-radius:18px;padding:22px;background:white;border:1px solid #dce0da;margin-top:20px}.board{margin:15px 0;border-radius:12px;overflow:hidden;background:#f0f2ef}canvas,video{display:block;width:100%;max-height:45vh;object-fit:contain}#readout{font:17px monospace;color:#174437;padding:10px 0}a{color:inherit}details{margin-top:14px}summary{cursor:pointer}details p{font-size:15px;margin:12px 0}#preview{position:relative}#preview:empty{display:none}#preview>*{width:100%;margin-top:14px}#recent{font-size:15px} @media(max-width:620px){body{padding:12px}section{padding:14px}.row{gap:7px}input{width:100%;flex-basis:100%}button,.file{padding:10px}#readout{font-size:14px}}
 </style>
-<header><b>◉ Signal</b><small>Scogo AI / Computer use</small></header>
+<header><b>◉ Signal</b><a href="watch.html">Watch walkthrough</a></header>
 <h1>Speak a click.</h1>
-<p>Say “click blue”, “click green” or “click red”. Try moving the buttons between commands.</p>
+<p>Say “click blue”, “click green” or “click red”. Or try “click next” to explore trial results.</p>
 <form class="row"><input id="phrase" aria-label="Command" placeholder="Type a command" maxlength="70"><button id="go">Run command</button><button type="button" id="mic">Use voice</button><button type="button" id="stop">Cancel</button></form>
 <section>
 <div class="row"><small>01 / Local control surface</small><button id="move">Shuffle targets ↻</button></div>
@@ -18,10 +18,18 @@
 <details><summary>Inspect a shared screen or screenshot</summary>
 <p>Sharing requires a supported desktop browser. On mobile, choose a screenshot. Preview mode only reports a potential target. It cannot control another tab or your device.</p>
 <div class="row"><button id="share">Share screen</button><label class="file">Open screenshot<input id="upload" type="file" accept="image/*" hidden></label><button id="closeView">Stop preview</button></div><div id="preview"></div></details>
-<footer><span>Clicks stay inside this page. Voice may use your browser’s speech service.</span><a href="https://github.com/SANTANATILAK/scogo-realtime-agent">Source & setup ↗</a></footer>
+<section id="work">
+<div class="row"><small>02 / Explore the benchmark</small><span id="counter"></span></div>
+<p>Say “click next”, “click back”, “click reports” or “click settings” to explore the recorded trials.</p>
+<nav class="row" aria-label="Trial controls"><button>Reports</button><button>Settings</button><button>Back</button><button>Next</button></nav>
+<div id="report" aria-live="polite"></div>
+<div id="prefs" hidden><h2>Choose the timing window</h2><label><input type="radio" name="metric" value="after_audio_ms" checked> End of speech to click</label><br><label><input type="radio" name="metric" value="from_start_ms"> Start of speech to click</label><p>Choose Reports to return to the comparison.</p></div>
+</section>
+<footer><span>Clicks stay inside this page. Voice may use your browser’s speech service.</span><a href="https://github.com/SANTANATILAK/scogo-realtime-agent">Source & setup</a></footer>
 <script>
 const $=id=>document.getElementById(id), board=document.querySelector('canvas'),ctx=board.getContext('2d',{willReadFrequently:true}),statusLine=$('readout')
 const colors={blue:'#235cc7',red:'#c03135',green:'#118438'}
+let voiceGeneration=0
 let order=Object.keys(colors),version=0,active='',count=0,recognizer,stream,previewSource,sourceRev=0
 function draw(){
  ctx.clearRect(0,0,900,220)
@@ -33,8 +41,12 @@ function draw(){
  })
 }
 draw()
+function interrupt(){
+ voiceGeneration++
+ if(recognizer){recognizer.onresult=null;recognizer.onend=null;recognizer.onerror=null;recognizer.abort();recognizer=null}
+}
 function cancel(msg){version++;statusLine.textContent=msg}
-$('move').onclick=()=>{cancel('Layout changed · older commands cancelled');order.push(order.shift());active='';draw()}
+$('move').onclick=()=>{interrupt();cancel('Layout changed · older commands cancelled');order.push(order.shift());active='';draw()}
 board.onclick=e=>{
  const x=e.offsetX*900/board.clientWidth,y=e.offsetY*220/board.clientHeight
  const i=order.findIndex((_,i)=>x>=35+i*295&&x<=275+i*295&&y>=47&&y<=173)
@@ -53,7 +65,60 @@ function detect(src,c){
  if(n<70||n<.65*(r-l+1)*(b-top+1))return
  return [(l+r+1)/900,(top+b+1)/(2*tmp.height)]
 }
+// Inspect paired measurements without a server. These are saved trials, not live timings.
+const trials=[[{"mode":"sequential","phrase":"click the blue button","expected":"blue","x":857,"y":502,"audio_ms":1445,"after_audio_ms":383.5,"after_decode_ms":205.3,"from_start_ms":1828.5,"voice":"slt"},{"mode":"overlap","phrase":"click the blue button","expected":"blue","x":857,"y":502,"audio_ms":1445,"after_audio_ms":299.8,"after_decode_ms":93.1,"from_start_ms":1744.8,"voice":"slt"}],[{"mode":"sequential","phrase":"click the green button","expected":"green","x":223,"y":501,"audio_ms":1505,"after_audio_ms":410.9,"after_decode_ms":203.7,"from_start_ms":1915.9,"voice":"slt"},{"mode":"overlap","phrase":"click the green button","expected":"green","x":223,"y":501,"audio_ms":1505,"after_audio_ms":275.8,"after_decode_ms":68.1,"from_start_ms":1780.8,"voice":"slt"}],[{"mode":"sequential","phrase":"click the red button","expected":"red","x":540,"y":502,"audio_ms":1375,"after_audio_ms":494.2,"after_decode_ms":247.2,"from_start_ms":1869.2,"voice":"slt"},{"mode":"overlap","phrase":"click the red button","expected":"red","x":540,"y":502,"audio_ms":1375,"after_audio_ms":332.5,"after_decode_ms":56.2,"from_start_ms":1707.5,"voice":"slt"}],[{"mode":"sequential","phrase":"click the blue button","expected":"blue","x":857,"y":502,"audio_ms":1467,"after_audio_ms":555.9,"after_decode_ms":220.1,"from_start_ms":2023.2,"voice":"kal"},{"mode":"overlap","phrase":"click the blue","expected":"blue","x":857,"y":502,"audio_ms":1467,"after_audio_ms":419.7,"after_decode_ms":114.6,"from_start_ms":1887.1,"voice":"kal"}],[{"mode":"sequential","phrase":"click the green button","expected":"green","x":223,"y":501,"audio_ms":1508,"after_audio_ms":565.9,"after_decode_ms":240.3,"from_start_ms":2073.8,"voice":"kal"},{"mode":"overlap","phrase":"click the green button","expected":"green","x":223,"y":501,"audio_ms":1508,"after_audio_ms":441.8,"after_decode_ms":115.3,"from_start_ms":1949.7,"voice":"kal"}],[{"mode":"sequential","phrase":"click red button","expected":"red","x":540,"y":502,"audio_ms":1414,"after_audio_ms":601.7,"after_decode_ms":272.7,"from_start_ms":2016.1,"voice":"kal"},{"mode":"overlap","phrase":"click red button","expected":"red","x":540,"y":502,"audio_ms":1414,"after_audio_ms":488.1,"after_decode_ms":160.7,"from_start_ms":1902.4,"voice":"kal"}],[{"mode":"sequential","phrase":"click the blue button","expected":"blue","x":857,"y":502,"audio_ms":1435,"after_audio_ms":532.0,"after_decode_ms":254.2,"from_start_ms":1967.0,"voice":"rms"},{"mode":"overlap","phrase":"click the blue button","expected":"blue","x":857,"y":502,"audio_ms":1435,"after_audio_ms":362.8,"after_decode_ms":85.8,"from_start_ms":1797.8,"voice":"rms"}],[{"mode":"sequential","phrase":"click the green button","expected":"green","x":223,"y":501,"audio_ms":1440,"after_audio_ms":552.2,"after_decode_ms":279.0,"from_start_ms":1992.2,"voice":"rms"},{"mode":"overlap","phrase":"click the green button","expected":"green","x":223,"y":501,"audio_ms":1440,"after_audio_ms":446.2,"after_decode_ms":172.9,"from_start_ms":1886.2,"voice":"rms"}],[{"mode":"sequential","phrase":"click the red button","expected":"red","x":540,"y":502,"audio_ms":1395,"after_audio_ms":473.7,"after_decode_ms":215.4,"from_start_ms":1868.7,"voice":"rms"},{"mode":"overlap","phrase":"click the red button","expected":"red","x":540,"y":502,"audio_ms":1395,"after_audio_ms":357.7,"after_decode_ms":71.4,"from_start_ms":1752.7,"voice":"rms"}]]
+let pair=0, metric='after_audio_ms'
+function report(action){
+ const settings=action==='settings'
+ if(action==='next')pair=(pair+1)%trials.length
+ if(action==='back')pair=(pair-1+trials.length)%trials.length
+ $('report').hidden=settings
+ $('prefs').hidden=!settings
+ $('counter').textContent=settings?'Timing preferences':'Trial '+(pair+1)+' of '+trials.length
+ const [baseline,parallel]=trials[pair]
+ const box=$('report')
+ box.replaceChildren()
+ const heading=document.createElement('h2')
+ heading.textContent='“'+baseline.phrase+'” · '+baseline.voice.toUpperCase()+' voice'
+ box.append(heading)
+ const max=Math.max(baseline[metric],parallel[metric])
+ for(const row of [baseline,parallel]){
+   const label=document.createElement('div')
+   label.textContent=(row.mode==='overlap'?'Overlapped':'Sequential')+' · '+row[metric].toFixed(1)+' ms'
+   const bar=document.createElement('div')
+   bar.style.cssText='height:12px;border-radius:3px;margin:7px 0 15px;background:'+(row.mode==='overlap'?'#1e5040':'#98a29f')+';width:'+100*row[metric]/max+'%'
+   box.append(label,bar)
+ }
+ const note=document.createElement('p')
+ note.textContent=(metric==='from_start_ms'?'From speech onset':'From end of audio')+' to click · Generated speech in Chromium. Both modes clicked '+baseline.expected+'.'
+ box.append(note)
+}
+report('reports')
+const controls=[...document.querySelectorAll('#work nav button')]
+for(const b of controls)b.onclick=()=>{cancel('Opened '+b.textContent);report(b.textContent.toLowerCase());$('work').scrollIntoView({block:'nearest'})}
+$('prefs').onchange=e=>{metric=e.target.value;cancel('Timing window changed')}
+function named(text){
+ const match=/^click (?:the )?(next|back|reports|settings)(?: button)?[.!]?$/i.exec(text.trim())
+ if(!match)return false
+ const rev=++version
+ if(previewSource){cancel('Stop preview to use the trial controls');return true}
+ const target=match[1].toLowerCase()
+ function resolve(){
+  const hits=controls.filter(b=>b.isConnected&&b.getClientRects().length&&!b.disabled&&b.textContent.trim().toLowerCase()===target)
+  return hits.length===1?hits[0]:null
+ }
+ const hit=resolve(),bounds=hit?.getBoundingClientRect()
+ requestAnimationFrame(()=>{
+  if(rev!==version)return
+  const now=resolve()?.getBoundingClientRect()
+  if(!hit||!now||now.x!==bounds.x||now.y!==bounds.y||hit!==resolve()){cancel('Control changed · please retry');return}
+  hit.click()
+ })
+ return true
+}
+
 function run(text){
+ if(named(text))return
  const rev=++version, start=performance.now(),c=/^click (?:the )?(red|green|blue)(?: button)?[.!]?$/i.exec(text.trim())?.[1].toLowerCase()
  if(!c){statusLine.textContent='No action · try “click green”';return}
  const src=previewSource||board,point=detect(src,c)
@@ -69,21 +134,21 @@ function run(text){
   statusLine.textContent=(count>prev?'Clicked '+active:'No click')+' · '+(performance.now()-start).toFixed(1)+' ms from text to action'
  })
 }
-document.querySelector('form').onsubmit=e=>{e.preventDefault();run($('phrase').value)}
-$('phrase').oninput=()=>cancel('Editing · pending click cancelled')
-$('stop').onclick=()=>{if(recognizer){recognizer.onresult=null;recognizer.abort()}cancel('Cancelled')}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();interrupt();run($('phrase').value)}
+$('phrase').oninput=()=>{interrupt();cancel('Editing · pending click cancelled')}
+$('stop').onclick=()=>{interrupt();cancel('Cancelled')}
 $('mic').onclick=()=>{
  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
  if(!Speech){cancel('Voice unavailable here · type a command');return}
- if(recognizer){recognizer.onresult=null;recognizer.abort()}
- const rec=recognizer=new Speech();rec.lang='en-US';rec.interimResults=true
+ interrupt()
+ const generation=voiceGeneration;const rec=recognizer=new Speech();rec.lang='en-US';rec.interimResults=true
  cancel('Listening…')
- rec.onresult=e=>{const r=e.results[e.resultIndex];$('phrase').value=r[0].transcript;cancel('Listening…');if(r.isFinal)run(r[0].transcript)}
+ rec.onresult=e=>{if(generation!==voiceGeneration)return;const r=e.results[e.resultIndex];$('phrase').value=r[0].transcript;cancel('Listening…');if(r.isFinal)run(r[0].transcript)}
  rec.onerror=e=>{if(rec===recognizer&&e.error!=='aborted')cancel('Voice unavailable · '+e.error+' · type instead')}
  rec.onend=()=>{if(rec===recognizer&&statusLine.textContent==='Listening…')cancel('No final command heard')}
- rec.start()
+ try{rec.start()}catch{interrupt();cancel('Voice unavailable · type a command')}
 }
-function clearView(){sourceRev++;cancel('Local surface ready');stream?.getTracks().forEach(t=>t.stop());stream=null;previewSource=null;$('preview').replaceChildren();$('upload').value=''}
+function clearView(){interrupt();sourceRev++;cancel('Local surface ready');stream?.getTracks().forEach(t=>t.stop());stream=null;previewSource=null;$('preview').replaceChildren();$('upload').value=''}
 $('closeView').onclick=clearView
 $('share').onclick=async()=>{
  clearView();const rev=sourceRev

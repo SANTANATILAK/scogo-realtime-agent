@@ -2,13 +2,19 @@
 
 [Try the live demo](https://santanatilak.github.io/scogo-realtime-agent/) · [Watch the 32-second walkthrough](https://santanatilak.github.io/scogo-realtime-agent/watch.html) · [Architecture](ARCHITECTURE.md) · [Benchmarks](BENCHMARKS.md)
 
-Signal recognizes a short spoken command, finds a red, green or blue rectangular control in screenshot pixels and clicks its center. On the controlled Chromium page, overlapping screen analysis with speech reduced median time after audio from **532.0 to 362.8 ms** across nine matched pairs. The median including speech was 1.80 s. See the [individual trials](results.json).
+Signal recognizes short English click commands and locates text labels or colored controls in screenshots.
+
+**Native desktop test** · [See the recorded GitHub Actions output](https://github.com/SANTANATILAK/scogo-realtime-agent/actions/runs/51290111958). A Linux application received three OS mouse clicks on Search, Settings and Next, 440–494 ms after the generated audio ended. The test used an isolated X11 display and automated consent. Human approval time is excluded.
+
+**Color experiment** · On the controlled Chromium page, overlapping screen analysis with speech reduced median time after audio from **532.0 to 362.8 ms** across nine matched pairs. The median including speech was 1.80 s. See the [individual trials](results.json).
 
 ## Try it without installing anything
 
 Open the live demo and select **Shuffle targets**. Type **click green** and press **Run command**, or select **Use voice** and say “click the green button.” Repeat with red or blue. The outline and click count show the result. Cancel or shuffle to invalidate a pending command.
 
-The page runs a local pixel detector. Its timer starts with a completed transcript or typed command. Browser voice support depends on device permissions and can use an external speech service. Shared screens and uploaded images are preview-only. Use a screenshot if your mobile browser lacks screen sharing. The page only clicks its own canvas.
+Try **click next** to advance through the nine recorded benchmark pairs. **Click settings** opens the timing options. Select a window and use **click reports** to return. **Click back** steps to the previous trial. These four commands resolve visible page controls by accessible text. Desktop label recognition uses OCR.
+
+The page runs a local pixel detector for colors. Its timer starts with a completed transcript or typed command. Browser voice support depends on device permissions and can use an external speech service. Shared screens and uploaded images are preview-only. Use a screenshot if your mobile browser lacks screen sharing. The page only clicks its own canvas.
 
 ## Reproduce the audio experiment
 
@@ -32,12 +38,14 @@ python walkthrough.py
 
 ## Run on a test desktop
 
-Use a disposable, single-monitor session at 100% scaling. Install system screenshot support and PortAudio first. For Ubuntu X11, install python3-tk, scrot, gnome-screenshot and libportaudio2. Allow microphone and screen capture. Keep sensitive windows closed.
+Use a disposable, single-monitor session at 100% scaling. Install system screenshot support and PortAudio first. For Ubuntu X11, install python3-tk, scrot, gnome-screenshot and libportaudio2. For text recognition, install tesseract-ocr and tesseract-ocr-eng and put tesseract on the system path. Allow microphone and screen capture. Keep sensitive windows closed.
 
 ```sh
 python -m pip install -r requirements.txt
 python agent.py
 ```
+
+Try “click settings” with one clearly visible Settings button. The desktop speech vocabulary covers search, settings, back, next, open, save, close, refresh, profile, reports, new project and the three colors. Run `python check_voice.py` to exercise all 14 generated phrases. Typed instructions also support other short English labels, e.g. `NO_MIC=1 AGENT_INTENT="click Task List" python agent.py`. The agent looks for a unique complete line of text. Check that the proposed coordinates refer to the right control before approving.
 
 Display one colored target and say “click blue”. Approve the proposed coordinates only if correct. A new utterance invalidates earlier proposals. Move the pointer to the upper-left for PyAutoGUI's fail-safe or press Ctrl+C to exit. To test a single typed instruction without microphone input, run `NO_MIC=1 AGENT_INTENT="click blue" python agent.py` and stop with Ctrl+C. The desktop version requires a fresh matching screen after approval. Animated content may prevent execution.
 
@@ -57,4 +65,4 @@ A configured endpoint receives screenshots. Keep credentials out of Git. The [re
 
 ## Scope
 
-The walkthrough uses generated speech and recorded browser states. A physical microphone and full OS-level click loop still need device testing. This prototype handles a limited vocabulary and distinct colored controls. It does not claim general desktop navigation or guaranteed sub-second response.
+The walkthrough uses generated speech and recorded browser states. The native input test uses an isolated Linux desktop. A physical microphone and manual approval still need device testing. This prototype handles a limited vocabulary and distinct colored controls. It does not claim general desktop navigation or guaranteed sub-second response.

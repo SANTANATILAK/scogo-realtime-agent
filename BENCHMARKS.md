@@ -1,5 +1,19 @@
 # Voice-to-click measurements
 
+## Native desktop text commands
+
+[Linux desktop run](https://github.com/SANTANATILAK/scogo-realtime-agent/actions/runs/51290111958) · Python 3.11, 960 × 640 Xvfb display, Tk buttons, PocketSphinx, Tesseract and PyAutoGUI. The test streamed synthesized speech, captured actual display pixels through Pillow, checked the fresh frame and sent native pointer events. A separate Tk process confirmed the button that received each click. The test replaced the interactive approval dialog with an automatic yes inside the fixture only.
+
+| Button | Inference | End of audio to application receipt |
+|---|---:|---:|
+| Search | 88 ms | 440 ms |
+| Settings | 86 ms | 445 ms |
+| Next | 90 ms | 494 ms |
+
+The three trials give a median of 445 ms. [An earlier run](https://github.com/SANTANATILAK/scogo-realtime-agent/actions/runs/51289891357) took 498, 481 and 526 ms respectively. These observations cover one generated voice, one layout and no human approval time. They do not measure arbitrary desktop tasks. The OCR unit tests also check duplicate labels, a moved multiword label, low confidence and unsupported compound commands.
+
+## Original paired browser experiment
+
 **Result.** Overlapping screen analysis with speech reduced the median delay after the audio ended by 169.2 ms (31.8%). All 18 browser clicks reached the requested target. The sub-second target was met after the end of generated audio in these trials. Speaking time alone exceeded a second.
 
 | Measurement | Sequential | Overlapped |
