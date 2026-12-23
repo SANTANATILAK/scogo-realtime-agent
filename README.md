@@ -1,14 +1,23 @@
 # Scogo Realtime Agent
 
-Experimental browser sandbox for the Scogo AI internship challenge. Not a completed multimodal agent.
+[Browser demo](https://santanatilak.github.io/scogo-realtime-agent/) — GitHub Pages deployment; browser sandbox, not remote desktop control.
 
-## Run locally
-`python -m http.server 8000` then open http://localhost:8000.
+## Browser demo
+Desktop screen preview, mobile screenshot upload, voice recognition where supported, latest-intent cancellation, layout-version rejection and synthetic timing comparison. Browser inference is simulated.
 
-The demo uses simulated inference and controlled buttons, with screen preview and browser speech recognition. It demonstrates latest-intent replacement, cancellation and stale action rejection. Benchmark timings are synthetic, not real model performance.
+## Local desktop adapter
+Python 3.10+, desktop session, screenshot permissions and an OpenAI-compatible vision endpoint required.
+```sh
+pip install -r requirements.txt
+export VISION_BASE_URL=https://YOUR_PROVIDER/v1
+export VISION_MODEL=YOUR_VISION_MODEL
+export VISION_API_KEY=YOUR_KEY
+export AGENT_INTENT="Click the blue button"
+python agent.py
+```
+Only use a test desktop without sensitive information. Screenshots are sent to your configured provider. Credentials remain local. Explicit confirmation and fresh screenshot validation precede each click. Move mouse to upper-left for PyAutoGUI fail-safe.
 
-## Remaining work
-Real multimodal inference, frame backpressure, OS action integration, real benchmarks and verified public deployment.
+The local adapter uses a single latest-frame slot, persistent HTTP client, bounded action queue, cancellation support and a bounded exact-frame inference cache. It supports click proposals only; voice is not yet wired into the desktop adapter. Capture rate is best effort, not guaranteed 30 FPS. Strict screen equality may reject valid clicks. Confirmation latency is included in execution measurements.
 
-## Demo
-Open [index.html](index.html) locally. Public hosting is not yet configured.
+## Benchmark status
+Browser comparison uses artificial model delays and is not evidence of real model speed. The local adapter prints measured inference and execution latency when run with a real endpoint. Real model testing, fair baseline comparison, continuous voice integration and verified sub-second performance remain outstanding. No claim of meeting the challenge target is made.
