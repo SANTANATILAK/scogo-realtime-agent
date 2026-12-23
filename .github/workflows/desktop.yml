@@ -1,7 +1,7 @@
 name: Desktop voice and OCR
 on:
   push:
-    paths: ['agent.py','speech.py','labels.py','desktop_check.py','.github/workflows/desktop.yml']
+    paths: ['agent.py','speech.py','labels.py','desktop_check.py','test_labels.py','.github/workflows/desktop.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,4 +16,5 @@ jobs:
           python-version: '3.11'
       - run: sudo apt-get update -qq && sudo apt-get install -y xvfb xauth python3-tk ffmpeg tesseract-ocr-eng tesseract-ocr fonts-dejavu-core
       - run: pip install -r requirements.txt
+      - run: python -m unittest -v test_labels
       - run: SIGNAL_XVFB=1 xvfb-run -a -s "-screen 0 960x640x24" python -u desktop_check.py

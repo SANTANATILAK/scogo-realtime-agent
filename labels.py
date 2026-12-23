@@ -6,8 +6,6 @@ from PIL import Image
 VOICE_LABELS = (
     "search",
     "settings",
-    "help",
-    "home",
     "back",
     "next",
     "open",
@@ -16,10 +14,7 @@ VOICE_LABELS = (
     "refresh",
     "profile",
     "reports",
-    "calendar",
-    "download",
     "new project",
-    "go back",
 )
 _lock = threading.Lock()
 

@@ -56,7 +56,7 @@ async def run():
             for label in ("search", "settings", "next"):
                 audio = pcm("click " + label + " button")
                 start = time.perf_counter()
-                for i, b in enumerate(blocks(audio)):
+                for i, b in enumerate(blocks(audio + bytes(32000))):
                     await asyncio.sleep(
                         max(0, start + (i + 1) * 0.03 - time.perf_counter())
                     )
