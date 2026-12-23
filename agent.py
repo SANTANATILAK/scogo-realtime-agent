@@ -81,8 +81,8 @@ class Agent:
             if not all(type(v) in (int,float) and 0<=v<1 for v in (x,y)):continue
             print("Proposed click:",x,y,"inference ms:",round((time.perf_counter()-start)*1000))
             # Explicit confirmation prevents arbitrary screen content from triggering actions.
-            answer=await asyncio.to_thread(input,"Approve click? [y/N] ")
-            if answer.lower()!="y" or rev!=self.rev:continue
+            answer=await asyncio.to_thread(gui.confirm, text="Approve proposed click?", buttons=["y","n"])
+            if answer!="y" or rev!=self.rev:continue
             current=await asyncio.to_thread(capture)
             if current.digest!=frame.digest or rev!=self.rev:
                 print("Rejected: screen or intent changed")
@@ -90,9 +90,22 @@ class Agent:
             gui.click(int(x*frame.width),int(y*frame.height))
             print("Executed; includes confirmation ms:",round((time.perf_counter()-start)*1000))
     async def listen(self):
-        # Typed commands are a local fallback; browser voice demo is separate.
+        import speech_recognition as sr
+        recognizer=sr.Recognizer()
+        def record():
+            with sr.Microphone() as source:
+                return recognizer.listen(source, timeout=2, phrase_time_limit=5)
         while True:
-            await asyncio.sleep(.1)
+            try:
+                audio=await asyncio.to_thread(record)
+                self.submit("")
+                phrase=await asyncio.to_thread(recognizer.recognize_vosk,audio)
+                words=json.loads(phrase).get("text","").strip()
+                if words:self.submit(words)
+            except (sr.WaitTimeoutError,sr.UnknownValueError):continue
+            except Exception as exc:
+                print("Voice unavailable:",type(exc).__name__)
+                return
 
 async def main():
     async with httpx.AsyncClient(base_url=os.environ["VISION_BASE_URL"].rstrip("/"),headers={"Authorization":"Bearer "+os.environ.get("VISION_API_KEY","")},timeout=30) as client:
